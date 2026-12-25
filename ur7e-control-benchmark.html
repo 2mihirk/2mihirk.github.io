@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UR7e Control Benchmark · Mihir Kulkarni</title>
+<meta name="description" content="A five-person UC Berkeley project comparing model-based control and reinforcement learning on a real UR7e robot arm.">
+<link href="https://fonts.googleapis.com" rel="preconnect"><link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0d2635; --ink-2:#12324a; --ink-3:#091b28;
+    --line:#d9ebf1; --line-dim:#82a3b2;
+    --amber:#e3ac5c; --rust:#c1613f; --cyan:#74c6d6;
+    --hair:rgba(217,235,241,0.16); --hair-strong:rgba(217,235,241,0.32);
+    --font-display:'Space Grotesk',sans-serif;
+    --font-body:'IBM Plex Sans',sans-serif;
+    --font-mono:'IBM Plex Mono',monospace;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto;}
+    *{animation-duration:0.001ms !important; animation-iteration-count:1 !important; transition-duration:0.001ms !important;}
+  }
+  body{
+    margin:0;
+    background:
+      repeating-linear-gradient(0deg, rgba(217,235,241,0.028) 0px, rgba(217,235,241,0.028) 1px, transparent 1px, transparent 42px),
+      repeating-linear-gradient(90deg, rgba(217,235,241,0.028) 0px, rgba(217,235,241,0.028) 1px, transparent 1px, transparent 42px),
+      var(--ink);
+    color:var(--line); font-family:var(--font-body); line-height:1.55; -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--cyan);}
+  a:focus-visible, button:focus-visible{outline:2px solid var(--amber); outline-offset:3px;}
+  img{max-width:100%; display:block;}
+
+  .frame-border{position:fixed; inset:10px; border:1px solid var(--hair); pointer-events:none; z-index:5;}
+  .reg{position:fixed; width:18px; height:18px; z-index:6; pointer-events:none; opacity:0.55;}
+  .reg::before,.reg::after{content:"";position:absolute;background:var(--line-dim);}
+  .reg::before{top:50%;left:0;right:0;height:1px;transform:translateY(-50%);}
+  .reg::after{left:50%;top:0;bottom:0;width:1px;transform:translateX(-50%);}
+  .reg-tl{top:2px;left:2px;} .reg-tr{top:2px;right:2px;}
+  .reg-bl{bottom:2px;left:2px;} .reg-br{bottom:2px;right:2px;}
+
+  .masthead{
+    position:sticky; top:0; z-index:20; display:flex; align-items:center; justify-content:space-between;
+    padding:14px 34px; background:rgba(9,27,40,0.86); backdrop-filter:blur(6px);
+    border-bottom:1px solid var(--hair); font-family:var(--font-mono); font-size:12.5px; letter-spacing:0.06em;
+  }
+  .masthead .name{color:var(--line); font-weight:600;}
+  .masthead .name span{color:var(--line-dim); font-weight:400;}
+  .masthead nav{display:flex;}
+  .masthead nav a{color:var(--line-dim); text-decoration:none; text-transform:uppercase; margin-right:22px;}
+  .masthead nav a:last-child{margin-right:0;}
+  .masthead nav a:hover{color:var(--amber);}
+  .masthead nav a.active{color:var(--amber);}
+  @media (max-width:820px){ .masthead nav{display:none;} }
+
+  main, header.hero, footer.colophon{ padding:0 clamp(20px,5vw,64px); }
+
+  header.hero{padding-top:56px; padding-bottom:24px; position:relative;}
+  .eyebrow{
+    font-family:var(--font-mono); font-size:12.5px; letter-spacing:0.16em; color:var(--amber);
+    text-transform:uppercase; margin:0 0 18px; display:flex; align-items:center;
+  }
+  .eyebrow::before{content:"";width:26px;height:1px;background:var(--amber); margin-right:10px;}
+  h1.title{
+    font-family:var(--font-display); font-weight:700; font-size:clamp(2.6rem,7vw,5.2rem);
+    line-height:0.98; margin:0 0 18px; letter-spacing:-0.01em;
+  }
+  .dek{max-width:660px; font-size:clamp(1.02rem,1.6vw,1.2rem); color:var(--line); margin:0 0 26px; font-weight:400;}
+  .contact-line{font-family:var(--font-mono); font-size:13px; color:var(--line-dim); margin:0 0 26px;}
+  .contact-line a{color:var(--line-dim); text-decoration:none; border-bottom:1px dotted var(--hair-strong);}
+  .contact-line a:hover{color:var(--amber);}
+  .hero-actions{display:flex; flex-wrap:wrap; gap:14px; margin-bottom:52px;}
+  .hero-actions .btn{margin-right:14px; margin-bottom:14px;}
+  .btn{
+    font-family:var(--font-mono); font-size:12.5px; letter-spacing:0.08em; text-transform:uppercase;
+    text-decoration:none; padding:12px 20px; border:1px solid var(--hair-strong); color:var(--line);
+    display:inline-flex; align-items:center; gap:8px; transition:border-color .2s, color .2s, background .2s;
+    background:transparent; cursor:pointer;
+  }
+  .btn:hover{border-color:var(--amber); color:var(--amber);}
+  .btn.primary{background:var(--amber); border-color:var(--amber); color:var(--ink-3); font-weight:600;}
+  .btn.primary:hover{background:#eebb77; color:var(--ink-3);}
+
+  .stats{display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin:8px 0 8px;}
+  @media (max-width:700px){ .stats{grid-template-columns:repeat(2,1fr);} }
+  .stat{border:1px solid var(--hair-strong); padding:18px 16px; text-align:left; position:relative;}
+  .stat:nth-child(odd){transform:rotate(-0.6deg);}
+  .stat:nth-child(even){transform:rotate(0.5deg);}
+  .stat .num{font-family:var(--font-display); font-size:clamp(1.7rem,3.4vw,2.4rem); color:var(--amber); font-weight:700; line-height:1;}
+  .stat .cap{font-family:var(--font-mono); font-size:11px; color:var(--line-dim); letter-spacing:0.05em; text-transform:uppercase; margin-top:8px; display:block;}
+
+  section.sheet{ max-width:1180px; margin:0 auto; padding-top:86px; padding-bottom:8px; }
+  html.js section.sheet{opacity:0; transform:translateY(18px); transition:opacity .7s ease, transform .7s ease;}
+  html.js section.sheet.in-view{opacity:1; transform:translateY(0);}
+
+  .sheet-head{
+    display:flex; justify-content:space-between; align-items:flex-end; gap:24px;
+    border-bottom:1px solid var(--hair-strong); padding-bottom:18px; margin-bottom:36px; flex-wrap:wrap;
+  }
+  .sheet-head .sheet-no{font-family:var(--font-mono); color:var(--amber); font-size:13px; letter-spacing:0.1em; margin-bottom:8px; display:block;}
+  .sheet-head h2{font-family:var(--font-display); font-size:clamp(1.6rem,3.4vw,2.4rem); margin:0; font-weight:600; letter-spacing:-0.01em;}
+  .titleblock{font-family:var(--font-mono); font-size:11px; border:1px solid var(--hair-strong); display:grid; grid-template-columns:auto auto; min-width:230px;}
+  .titleblock div{padding:6px 12px; border-bottom:1px solid var(--hair);}
+  .titleblock div:nth-last-child(-n+2){border-bottom:none;}
+  .titleblock .k{color:var(--line-dim); border-right:1px solid var(--hair); text-transform:uppercase; letter-spacing:0.06em;}
+  .titleblock .v{color:var(--line); font-weight:600;}
+
+  .lede{max-width:800px; font-size:1.05rem; color:var(--line); margin:0 0 30px;}
+  .lede b{color:var(--amber); font-weight:600;}
+
+  /* experience */
+  .job{border-top:1px solid var(--hair-strong); padding:28px 0;}
+  .job:last-child{border-bottom:1px solid var(--hair-strong);}
+  .job-head{display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:14px;}
+  .job-head h3{font-family:var(--font-display); font-size:1.3rem; margin:0; font-weight:600;}
+  .job-head .period{font-family:var(--font-mono); font-size:12px; color:var(--amber); white-space:nowrap;}
+  .job-role{font-family:var(--font-mono); font-size:12px; color:var(--line-dim); text-transform:uppercase; letter-spacing:0.05em; margin-bottom:16px;}
+  .job-sub{font-family:var(--font-mono); font-size:11px; color:var(--cyan); text-transform:uppercase; letter-spacing:0.06em; margin:18px 0 8px;}
+  .job ul{margin:0; padding-left:20px;}
+  .job li{margin-bottom:10px; font-size:14.5px;}
+  .job li b{color:var(--line); font-weight:600;}
+  .job .see-also{font-family:var(--font-mono); font-size:12.5px; color:var(--line-dim); margin-top:14px;}
+  .job .see-also a{color:var(--cyan);}
+
+  /* featured flagship */
+  .flagship{border:1px solid var(--hair-strong); display:grid; grid-template-columns:minmax(0,0.88fr) minmax(0,1.12fr); column-gap:28px; overflow:hidden;}
+  @media (max-width:900px){ .flagship{grid-template-columns:1fr;row-gap:0;} .burger-visual{border-right:0;border-bottom:1px solid var(--hair-strong);min-height:380px;} .burger-visual img{max-width:72%;max-height:360px;} .proj-body[style]{padding:30px 28px 34px !important;} }
+  .flagship img{width:100%; height:100%; object-fit:cover; display:block;}
+  .flagship-body{padding:32px; display:flex; flex-direction:column; justify-content:center;}
+  .flagship-tag{font-family:var(--font-mono); font-size:11px; color:var(--amber); text-transform:uppercase; letter-spacing:0.1em; margin-bottom:14px;}
+  .flagship-body h3{font-family:var(--font-display); font-size:2rem; margin:0 0 14px; font-weight:700;}
+  .flagship-body p{font-size:15px; color:var(--line); margin:0 0 22px;}
+  .flagship-stats{display:flex; gap:22px; flex-wrap:wrap; margin-bottom:26px;}
+  .flagship-stats div{font-family:var(--font-mono); margin-right:22px;}
+  .flagship-stats div:last-child{margin-right:0;}
+  .flagship-body .btn{align-self:flex-start;}
+  .flagship-stats .n{color:var(--amber); font-size:1.3rem; font-weight:700; font-family:var(--font-display);}
+  .flagship-stats .c{color:var(--line-dim); font-size:10.5px; text-transform:uppercase; letter-spacing:0.05em;}
+
+  /* project grid */
+  .proj-grid{display:grid; grid-template-columns:1fr 1fr; gap:28px;}
+  @media (max-width:820px){ .proj-grid{grid-template-columns:1fr;} }
+  .proj-card{border:1px solid var(--hair-strong);}
+  .proj-card img{width:100%; height:220px; object-fit:cover; border-bottom:1px solid var(--hair-strong);}
+  .proj-card img.diagram{object-fit:contain; background:#eef2f4;}
+  .proj-body{padding:20px 22px;}
+  .proj-tag{font-family:var(--font-mono); font-size:10.5px; color:var(--cyan); text-transform:uppercase; letter-spacing:0.08em; margin-bottom:10px;}
+  .proj-body h3{font-family:var(--font-display); font-size:1.25rem; margin:0 0 12px; font-weight:600;}
+  .proj-body p{font-size:13.8px; color:var(--line-dim); margin:0 0 8px;}
+  .proj-body p b{color:var(--line); font-weight:600; font-family:var(--font-mono); font-size:10.5px; text-transform:uppercase; letter-spacing:0.05em; display:block; margin-bottom:3px;}
+
+  /* skills */
+  .skill-group{margin-bottom:26px;}
+  .skill-group h4{font-family:var(--font-mono); font-size:11px; color:var(--amber); text-transform:uppercase; letter-spacing:0.08em; margin:0 0 12px;}
+  .tagcloud{display:flex; flex-wrap:wrap; gap:9px;}
+  .tagcloud .tag{margin-right:9px; margin-bottom:9px;}
+  .tag{font-family:var(--font-mono); font-size:12px; padding:6px 12px; border:1px solid var(--hair-strong); color:var(--line-dim);}
+
+  /* education */
+  .edu-grid{display:grid; grid-template-columns:1fr 1fr; gap:28px;}
+  @media (max-width:820px){ .edu-grid{grid-template-columns:1fr;} }
+  .edu-card{border:1px solid var(--hair-strong); padding:24px;}
+  .edu-card .school{font-family:var(--font-display); font-size:1.2rem; font-weight:600; margin-bottom:6px;}
+  .edu-card .degree{font-size:14px; color:var(--line); margin-bottom:6px;}
+  .edu-card .period{font-family:var(--font-mono); font-size:11.5px; color:var(--amber); margin-bottom:14px; display:block;}
+  .edu-card .coursework{font-size:12.5px; color:var(--line-dim); line-height:1.6;}
+
+  footer.colophon{
+    margin-top:100px; padding-top:28px; padding-bottom:60px; border-top:1px solid var(--hair-strong);
+    font-family:var(--font-mono); font-size:12px; color:var(--line-dim);
+  }
+  .colophon-grid{display:flex; justify-content:space-between; flex-wrap:wrap; gap:18px;}
+  .colophon-grid a{color:var(--line-dim); text-decoration:none;}
+  .colophon-grid a:hover{color:var(--amber);}
+
+  ::selection{background:var(--amber); color:var(--ink-3);}
+
+
+  /* clickable project cards */
+  .proj-card-link{display:block;color:inherit;text-decoration:none;height:100%;}
+  .burger-visual{min-height:430px;background:#f6f8f9;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:28px;border-right:1px solid var(--hair-strong);}
+  .burger-visual img{width:auto;height:auto;max-width:82%;max-height:390px;object-fit:contain;object-position:center;background:#f6f8f9;display:block;}
+
+  .proj-card-link:hover .proj-card{border-color:var(--amber);transform:translateY(-2px);transition:transform .18s ease,border-color .18s ease;}
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:44px;}
+  .two-col h3,.sheet h3{font-family:var(--font-display);font-size:1.35rem;margin:0 0 12px;color:var(--line);}
+  .two-col p,.sheet>section p{font-size:14.5px;color:var(--line-dim);}
+  @media (max-width:820px){.two-col{grid-template-columns:1fr;gap:26px;}.masthead{padding:13px 20px}.masthead nav a{margin-right:12px;font-size:11px}.burger-visual{min-height:320px;border-right:0;border-bottom:1px solid var(--hair-strong);padding:20px}.burger-visual img{max-width:78%;max-height:300px;}}
+  .project-link{display:inline-block;margin-top:10px;font-family:var(--font-mono);font-size:11px;color:var(--amber);letter-spacing:.04em;text-decoration:none;}
+  .project-link:hover{text-decoration:underline;}
+
+  /* ur7e page */
+  html.js section.sheet{opacity:1;transform:none;}
+  .block{margin-top:52px;}
+  .block>p{max-width:820px;font-size:14.5px;color:var(--line-dim);margin:0 0 14px;}
+  .block>p b,.two-col p b,.member p b,.proj-body p strong{color:var(--line);font-weight:600;}
+  .proj-tag{display:block;}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;}
+  .grid3 .proj-card h3,.grid4 .proj-card h3,.grid2 .proj-card h3{font-size:1.1rem;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+  .clip{border:1px solid var(--hair-strong);background:#fff;}
+  .clip video{display:block;width:100%;height:auto;}
+  .cap{font-family:var(--font-mono);font-size:11.5px;color:var(--line-dim);margin:12px 0 0;line-height:1.6;max-width:900px;}
+  .bars{border-top:1px solid var(--hair-strong);margin-top:18px;}
+  .bar{display:grid;grid-template-columns:170px 1fr 190px;gap:18px;align-items:center;padding:13px 0;border-bottom:1px solid var(--hair);font-family:var(--font-mono);font-size:12.5px;}
+  .bar i{display:block;height:12px;background:var(--cyan);min-width:3px;}
+  .bar.learned i{background:var(--amber);}
+  .bar .val{color:var(--line);} .bar .val span{color:var(--line-dim);}
+  .tbl{overflow-x:auto;margin-top:18px;}
+  .tbl table{width:100%;border-collapse:collapse;font-size:13.8px;min-width:560px;}
+  .tbl th{font-family:var(--font-mono);font-size:10.5px;font-weight:500;letter-spacing:.05em;text-transform:uppercase;color:var(--line-dim);text-align:left;padding:10px 14px 10px 0;border-bottom:1px solid var(--hair-strong);}
+  .tbl td{padding:10px 14px 10px 0;border-bottom:1px solid var(--hair);}
+  .tbl .n{text-align:right;font-family:var(--font-mono);}
+  .tbl .t{color:var(--line-dim);}
+  .tbl .best{color:var(--amber);font-weight:600;} .tbl .fail{color:#e58a6b;}
+  .member{display:grid;grid-template-columns:270px 1fr;gap:30px;padding:22px 0;border-top:1px solid var(--hair-strong);}
+  .member:last-of-type{border-bottom:1px solid var(--hair-strong);}
+  .member h4{font-family:var(--font-display);font-size:1.12rem;margin:0 0 5px;font-weight:600;}
+  .member span{font-family:var(--font-mono);font-size:11px;color:var(--line-dim);line-height:1.5;display:block;}
+  .member p{font-size:14.5px;color:var(--line-dim);margin:0;}
+  .member p+p{margin-top:10px;}
+  .block>p.cap{font-size:11.5px;margin:14px 0 0;max-width:900px;}
+  .burger-visual,.burger-visual img{background:#fff;}
+  .clip{max-width:820px;}
+  .flagship-stats{display:grid;grid-template-columns:1fr 1fr;gap:18px 22px;max-width:420px;margin-top:6px;}
+  .flagship-stats div{margin-right:0;}
+  .tbl th.n{white-space:nowrap;}
+  .links{display:flex;flex-wrap:wrap;gap:14px;margin-top:22px;}
+  @media (max-width:980px){.grid4{grid-template-columns:1fr 1fr;}}
+  @media (max-width:820px){.grid3,.grid2{grid-template-columns:1fr;}.member{grid-template-columns:1fr;gap:10px;}.bar{grid-template-columns:1fr;gap:7px;}}
+  @media (max-width:560px){.grid4{grid-template-columns:1fr;}.next-nav{flex-wrap:wrap;gap:12px;}}
+</style>
+</head><body>
+<div class="masthead">
+  <div class="name">MIHIR KULKARNI <span>/// ENGINEERING PORTFOLIO</span></div>
+  <nav><a href="./index.html#projects" class="active">Projects</a><a href="./index.html#experience">Experience</a><a href="./index.html#skills">Skills</a><a href="./index.html#education">Education</a></nav>
+</div>
+<main>
+<section class="sheet">
+<div class="sheet-head"><div><span class="sheet-no">UC BERKELEY · EECS 106A/206A · FALL 2026</span><h2>Learned vs. Model-Based Control on a UR7e</h2></div><div class="titleblock"><div class="k">Type</div><div class="v">Robotics</div><div class="k">Focus</div><div class="v">Controls + RL</div><div class="k">Team</div><div class="v">5 people</div></div></div>
+<div class="flagship">
+<div class="burger-visual"><img src="./ur7e_arm.jpg" alt="Render of the UR7e arm with its gripper tracing a figure-8 path"></div>
+<div class="proj-body" style="padding:42px 38px 38px 8px; min-width:0">
+<span class="proj-tag">Robotics · Controls · Reinforcement Learning</span>
+<h1 class="title" style="font-size:clamp(2.2rem,5vw,3.8rem);margin:10px 0 18px">UR7e Control Benchmark</h1>
+<p class="dek">Can a learned controller beat a well-tuned one? Our team gave both kinds the same robot arm, path and score, first in simulation and then on the real robot.</p>
+<div class="flagship-stats"><div><div class="n">0.13 MM</div><div class="c">MPC error, real arm</div></div><div><div class="n">1.88 MM</div><div class="c">PPO error, real arm</div></div><div><div class="n">8</div><div class="c">Controller types</div></div><div><div class="n">100 HZ</div><div class="c">Commands to the arm</div></div></div>
+<div class="links" style="margin-top:0"><a class="btn primary" href="https://mgvillafane.github.io/Benchmarking-RL-and-Model-Based-Control-for-UR7e/" target="_blank" rel="noopener">Full project site ↗</a><a class="btn" href="https://mgvillafane.github.io/Benchmarking-RL-and-Model-Based-Control-for-UR7e/#overview" target="_blank" rel="noopener">3-min video ↗</a><a class="btn" href="https://github.com/Ryan032174/eecs106a-fa26-final-project" target="_blank" rel="noopener">Code ↗</a></div>
+</div>
+</div>
+
+<div class="two-col" style="margin-top:36px"><div><h3>Goal</h3><p>Find out which kind of controller follows a path more accurately on an industrial arm, and make the comparison fair enough to trust. A learned controller can win because the classical one was barely tuned, or lose because its reward was badly scaled.</p></div><div><h3>Result</h3><p><b>Model-based control won.</b> Model predictive control (MPC) had the smallest error on the real arm and led the figure-8 in simulation. Learning helped most as a small correction on top of a working controller, though that version was stopped by our safety check in its only run on the arm.</p></div></div>
+
+<div class="block"><h3>On the Real Arm</h3>
+<div class="clip"><video controls muted loop playsinline preload="none" poster="./ur7e_real_and_sim.jpg" width="1284" height="936"><source src="./ur7e_real_and_sim.mp4" type="video/mp4"></video></div>
+<p class="cap">Left: the lab’s UR7e running MPC on the figure-8 at 0.15× speed. Right: the same controller on the same path in our simulator.</p>
+</div>
+
+<div class="block"><h3>What We Built</h3>
+<div class="grid4">
+<div class="proj-card"><div class="proj-body"><span class="proj-tag">01 · Simulate</span><h3>Test bench</h3><p>A MuJoCo model of the arm and gripper. Every simulated robot gets its own friction, gripper mass and hidden payload.</p></div></div>
+<div class="proj-card"><div class="proj-body"><span class="proj-tag">02 · Tune + train</span><h3>Controllers</h3><p>Optuna tunes the model-based gains. PPO and SAC policies train on robots from the same randomized family.</p></div></div>
+<div class="proj-card"><div class="proj-body"><span class="proj-tag">03 · Score</span><h3>One benchmark</h3><p>Same commands, sensor noise, limits and cost for everyone, tested on robots no controller has seen.</p></div></div>
+<div class="proj-card"><div class="proj-body"><span class="proj-tag">04 · Deploy</span><h3>ROS 2 node</h3><p>Runs the same controller code on the lab arm, behind one safety layer that limits commands and stops bad runs.</p></div></div>
+</div></div>
+
+<div class="block"><h3>The Controllers</h3>
+<div class="grid3">
+<div class="proj-card"><div class="proj-body"><span class="proj-tag">Model-based</span><h3>PID family</h3><p>Follows the path’s own speed and corrects the remaining error. Versions: PID + gravity, and PID with feedforward that compensates for the arm’s delay and lag.</p></div></div>
+<div class="proj-card"><div class="proj-body"><span class="proj-tag">Model-based</span><h3>MPC and nonlinear MPC</h3><p>Predicts the next 0.2 s of motion and picks the best commands within the arm’s limits. The nonlinear version minimizes tool error directly.</p></div></div>
+<div class="proj-card"><div class="proj-body"><span class="proj-tag">Learned</span><h3>PPO, SAC and residual RL</h3><p>Neural networks trained in simulation. The residual versions keep a PID controller and learn only a small correction to it.</p></div></div>
+</div></div>
+
+<div class="block"><h3>Results on the Lab UR7e</h3>
+<p>Four of the eight controller types ran on the arm. This is RMS tool error on a figure-8 at 0.1× speed, averaged over each controller’s runs in our main session on Dec 4. All ten runs that evening finished without a safety stop.</p>
+<div class="bars">
+<div class="bar "><div>MPC</div><div><i style="width:6.9%"></i></div><div class="val">0.13 mm <span>(2 runs)</span></div></div><div class="bar "><div>PID + gravity</div><div><i style="width:15.4%"></i></div><div class="val">0.29 mm <span>(3 runs)</span></div></div><div class="bar learned"><div>PPO</div><div><i style="width:100.0%"></i></div><div class="val">1.88 mm <span>(2 runs)</span></div></div>
+</div>
+<p class="cap">Error is computed from the arm’s joint sensors, not an external tracker. The other three runs were at 0.15× speed. Residual PPO ran once, on Dec 6: it began to oscillate and our safety check stopped it after 3.4 s. The cause is still unknown.</p>
+</div>
+
+<div class="block"><h3>Full Benchmark in Simulation</h3>
+<p>Simulation let us test every controller at full speed, with an unexpected payload, and on a harder wrist motion where the arm is close to a singularity.</p>
+<div class="tbl"><table><thead><tr><th>Controller, RMS error in mm</th><th>Type</th><th class="n">Figure-8</th><th class="n">Figure-8, +2 kg</th><th class="n">Hard wrist task</th></tr></thead><tbody><tr><td>MPC</td><td class="t">Model-based</td><td class="n best">0.21</td><td class="n best">0.36</td><td class="n">0.64</td></tr><tr><td>Nonlinear MPC</td><td class="t">Model-based</td><td class="n">0.46</td><td class="n">0.44</td><td class="n best">0.62</td></tr><tr><td>PID + gravity</td><td class="t">Model-based</td><td class="n">0.45</td><td class="n">0.52</td><td class="n">3.55</td></tr><tr><td>PID + model feedforward, original</td><td class="t">Model-based</td><td class="n">0.54</td><td class="n">0.57</td><td class="n">2.77</td></tr><tr><td>PID + model feedforward, refined</td><td class="t">Model-based</td><td class="n">0.57</td><td class="n">0.53</td><td class="n">2.57</td></tr><tr><td>PID + simple feedforward</td><td class="t">Model-based</td><td class="n">0.73</td><td class="n">0.94</td><td class="n">4.40</td></tr><tr><td>Residual PPO</td><td class="t">Learned on top of PID</td><td class="n">0.52</td><td class="n">0.49</td><td class="n">2.66</td></tr><tr><td>Residual SAC</td><td class="t">Learned on top of PID</td><td class="n">0.54</td><td class="n">0.52</td><td class="n">2.77</td></tr><tr><td>PPO</td><td class="t">Learned</td><td class="n">1.38</td><td class="n">3.19</td><td class="n fail">Failed</td></tr><tr><td>SAC</td><td class="t">Learned</td><td class="n">10.38</td><td class="n">10.21</td><td class="n">14.17</td></tr></tbody></table></div>
+<p class="cap">Medians over three seeds, at full speed; best in each column highlighted. “Failed” means at least one run broke the failure rule. No controller is best everywhere: with three times the expected delay, MPC rose to 3.19 mm and residual PPO was best at 0.48 mm.</p>
+</div>
+
+<div class="block"><h3>What Went Wrong, and What Fixed It</h3>
+<div class="grid2">
+<div class="proj-card"><div class="proj-body"><span class="proj-tag">Hardware</span><h3>A slider that scaled our commands</h3><p>Our first live runs all stopped early. Step tests showed the speed slider on the robot’s pendant was multiplying every velocity command. We added it to the simulator, picked speeds the arm could reach, and every run in the next session finished.</p></div></div>
+<div class="proj-card"><div class="proj-body"><span class="proj-tag">Controls</span><h3>Gains that oscillated on the arm</h3><p>PID + gravity was stable in simulation but swung about once a second on the robot. Cutting the integral gain to a quarter stopped it.</p></div></div>
+<div class="proj-card"><div class="proj-body"><span class="proj-tag">Planning</span><h3>A path the joints could not follow</h3><p>Near the singularity, the raw path needed 1.7 times the joints’ top speed. Re-planning it within the limits took MPC from 15.4 to 0.64 mm.</p></div></div>
+<div class="proj-card"><div class="proj-body"><span class="proj-tag">Learning</span><h3>A score that taught the wrong lesson</h3><p>Trained directly on our benchmark score, PPO learned only to avoid failing, with 114 mm of error. A reward for joint angles, tool position and joint velocity brought it to 1.38 mm.</p></div></div>
+</div></div>
+
+<div class="block"><h3>Team and My Role</h3>
+<p>This was a five-person team project covering simulation, controller design, reinforcement learning, ROS 2 integration and testing on the lab arm.</p>
+<p>I built and refined the PID with feedforward controller, which both residual RL controllers use as their base. I also ran two lab sessions and led communication with course staff.</p>
+<p class="cap">Project proposed by the Sastry Group at UC Berkeley. The fairness rules follow “Leveling the Playing Field” (RSS 2025).</p>
+</div>
+
+<div class="block"><h3>Limits and Next Steps</h3>
+<p>The robot runs were few and slow, at no more than 15% of the benchmark’s full speed, and the hard wrist task ran only in simulation. The next steps are to find out why residual PPO was stopped, run faster, and measure the tool with an external tracker.</p>
+</div>
+
+<div class="next-nav" style="display:flex;justify-content:space-between;margin-top:42px;padding-top:20px;border-top:1px solid var(--hair-strong)"><a class="btn" href="./index.html#projects">← All Projects</a><a class="btn primary" href="https://mgvillafane.github.io/Benchmarking-RL-and-Model-Based-Control-for-UR7e/" target="_blank" rel="noopener">Full project site ↗</a></div>
+</section>
+</main>
+<div style="height:70px"></div>
+</body></html>
